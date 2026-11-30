@@ -10,13 +10,11 @@ brew install valksor/tap/margrave
 
 Platforms: macOS arm64, Linux x64, Linux arm64.
 
-margrave is a single binary with its own runtime, so Node is not needed. The Linux binaries need glibc.
-
-If you ran `margrave wrap` with a formula older than the binary release, run it again and re-apply its output: the old agent configs start `node .../dist/cli.js`, which no longer exists.
+Margrave ships as a self-contained binary. The Linux binaries require glibc.
 
 ## How the formula stays current
 
-The formula follows margrave releases. The "Update margrave formula" workflow is scheduled to run every 10 minutes. It reads the latest release of `valksor/margrave`, verifies each of the three release assets with `gh attestation verify`, and only then updates `Formula/margrave.rb` and pushes. GitHub can delay or skip scheduled runs, so a new release can take longer than 10 minutes to reach the tap.
+The formula follows margrave releases. The "Update margrave formula" workflow is scheduled to run every 15 minutes. It reads the latest release of `valksor/margrave`, verifies each of the three release assets with `gh attestation verify`, and only then updates `Formula/margrave.rb` and pushes. GitHub can delay or skip scheduled runs.
 
 GitHub disables scheduled workflows in a public repository after 60 days without repository activity. To re-enable the schedule, open Actions, select "Update margrave formula", and click "Enable workflow".
 
