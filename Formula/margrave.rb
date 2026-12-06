@@ -7,20 +7,20 @@ class Margrave < Formula
     depends_on arch: :arm64
 
     on_arm do
-      url "https://github.com/valksor/margrave/releases/download/v0.6.0/margrave-v0.6.0-macos-arm64.tar.gz"
-      sha256 "8951cea4acbb24e3e0459eb4a3c1da62618e65c94c5fe0e79e351dc617284a57"
+      url "https://github.com/valksor/margrave/releases/download/v0.6.2/margrave-v0.6.2-macos-arm64.tar.gz"
+      sha256 "180437d1597c76992112381edf6258867ad3319c36fb74b9de38e381b3cf8ad5"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/valksor/margrave/releases/download/v0.6.0/margrave-v0.6.0-linux-x64.tar.gz"
-      sha256 "c85d301e45f311c3b172f2a47a342c1f13496d1eab99701784e9f29526a62bb8"
+      url "https://github.com/valksor/margrave/releases/download/v0.6.2/margrave-v0.6.2-linux-x64.tar.gz"
+      sha256 "1a9906ccbbd98cacee259a44ae1b198d02ac6399a1e772bb5c9337622420b287"
     end
 
     on_arm do
-      url "https://github.com/valksor/margrave/releases/download/v0.6.0/margrave-v0.6.0-linux-arm64.tar.gz"
-      sha256 "8d5e9e8d7fc493b5dd8265c9c6360f3fb9c8fd61e47715927f0762dd3c652889"
+      url "https://github.com/valksor/margrave/releases/download/v0.6.2/margrave-v0.6.2-linux-arm64.tar.gz"
+      sha256 "e0472832926ca49c9150269ed483fda0487590538c87385a2a0b0cb300c47331"
     end
   end
 
