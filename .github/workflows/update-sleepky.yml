@@ -1,0 +1,149 @@
+name: Update sleepky cask
+
+on:
+  schedule:
+    # Offset from update-margrave.yml, so the two rarely push at the same time.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  attestations: read
+
+concurrency:
+  group: update-sleepky
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    steps:
+      - name: Check out the tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Sleepky publishes a pre-release and promotes it after Apple accepts the
+      # app. `gh release view` without a tag skips pre-releases.
+      - name: Find the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh release view --repo valksor/sleepky --json tagName -q .tagName)
+          tag_re='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          if ! [[ $TAG =~ $tag_re ]]; then
+            echo "::error::Latest release tag is not vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          VERSION=${TAG#v}
+          CURRENT=$(sed -n 's/^  version "\(.*\)"$/\1/p' Casks/sleepky.rb)
+          version_re='^[0-9]+\.[0-9]+\.[0-9]+$'
+          if ! [[ $CURRENT =~ $version_re ]]; then
+            echo "::error::Casks/sleepky.rb must have exactly one version line with MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          if [[ $CURRENT == "$VERSION" ]]; then
+            echo "up to date: $VERSION"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          NEWEST=$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)
+          if [[ $NEWEST != "$VERSION" ]]; then
+            echo "::error::Latest release $VERSION is older than the cask $CURRENT. Commit a rollback by hand."
+            exit 1
+          fi
+          echo "cask $CURRENT -> release $VERSION"
+          {
+            echo "changed=true"
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the release asset
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo valksor/sleepky --dir "$RUNNER_TEMP/dl" --pattern "Sleepky-$VERSION.zip"
+          test -f "$RUNNER_TEMP/dl/Sleepky-$VERSION.zip"
+
+      - name: Verify the attestation
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "$RUNNER_TEMP/dl/Sleepky-$VERSION.zip" \
+            --repo valksor/sleepky \
+            --signer-workflow valksor/sleepky/.github/workflows/release.yml \
+            --source-ref refs/heads/master \
+            --deny-self-hosted-runners
+
+      # The attestation check does not cover the version. Without this step, an
+      # old attested zip under a new tag would pass.
+      - name: Check the app version
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(python3 -I -c 'import plistlib, sys, zipfile; print(plistlib.loads(zipfile.ZipFile(sys.argv[1]).read("Sleepky.app/Contents/Info.plist"))["CFBundleShortVersionString"])' "$RUNNER_TEMP/dl/Sleepky-$VERSION.zip")
+          if [[ $APP_VERSION != "$VERSION" ]]; then
+            echo "::error::The app in the zip does not have the version of the release"
+            exit 1
+          fi
+
+      - name: Update the cask
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          cask=Casks/sleepky.rb
+          SHA=$(sha256sum "$RUNNER_TEMP/dl/Sleepky-$VERSION.zip" | cut -d ' ' -f 1)
+          sha_re='^[0-9a-f]{64}$'
+          if ! [[ $SHA =~ $sha_re ]]; then
+            echo "::error::The SHA-256 is not 64 lowercase hex characters"
+            exit 1
+          fi
+          for key in version sha256; do
+            COUNT=$(grep -c "^  $key \".*\"\$" "$cask" || true)
+            if [[ $COUNT != 1 ]]; then
+              echo "::error::$cask must have exactly one $key line, found $COUNT"
+              exit 1
+            fi
+          done
+          sed -i.bak \
+            -e "s/^  version \".*\"\$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \".*\"\$/  sha256 \"$SHA\"/" "$cask"
+          rm "$cask.bak"
+          grep -qxF "  version \"$VERSION\"" "$cask"
+          grep -qxF "  sha256 \"$SHA\"" "$cask"
+
+      - name: Commit
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sleepky.rb
+          git commit -m "sleepky $VERSION" -m "Update the cask to the sleepky v$VERSION release asset, verified with gh attestation."
+
+      # The checkout keeps no credentials, so only this step can push.
+      - name: Push
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git push
