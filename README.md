@@ -36,7 +36,7 @@ The Beech cask becomes available after the first promoted release passes the upd
 brew install --cask valksor/tap/beech
 ```
 
-The cask supports macOS on Apple silicon. Keep the network available for the first launch.
+The cask supports macOS 14 or later on Apple silicon. Keep the network available for the first launch.
 
 ## How the tap stays current
 

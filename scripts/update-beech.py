@@ -59,6 +59,7 @@ def render(release_version, digest):
   homepage "https://github.com/valksor/beech"
 
   depends_on arch: :arm64
+  depends_on macos: :sonoma
 
   binary "beech"
 end

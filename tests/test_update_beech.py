@@ -156,9 +156,11 @@ def url(value); raise unless value.end_with?("/v1.2.3/beech-v1.2.3-darwin-arm64.
 def name(value); end
 def desc(value); end
 def homepage(value); end
-def depends_on(value); raise unless value == {arch: :arm64}; end
+def depends_on(value); (@dependencies ||= []) << value; end
 def binary(value); raise unless value == "beech"; end
-''' + updater.render("1.2.3", "b" * 64)
+''' + updater.render("1.2.3", "b" * 64) + '''
+raise unless @dependencies == [{arch: :arm64}, {macos: :sonoma}]
+'''
         result = subprocess.run(["ruby"], input=ruby, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
