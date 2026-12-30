@@ -33,10 +33,17 @@ jobs:
         if: steps.update.outputs.changed == 'true'
         run: |
           set -euo pipefail
+          version_line=$(sed -n '/^  version "/p' Casks/beech.rb)
+          version_pattern='^  version "((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))"$'
+          if ! [[ $version_line =~ $version_pattern ]]; then
+            echo "::error::Casks/beech.rb must have exactly one version line with MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          VERSION=${BASH_REMATCH[1]}
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks/beech.rb
-          git commit -m "Update beech cask" -m "Pin the authenticated latest stable Beech release."
+          git commit -m "beech $VERSION" -m "Pin the authenticated latest stable Beech release."
 
       - name: Push
         if: steps.update.outputs.changed == 'true'
